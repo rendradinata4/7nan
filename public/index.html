@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <title>7NAN — Sevens Comic Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Playfair+Display:ital,wght@1,900&family=Rubik+Mono+One&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="stage" class="stage">
+    <!-- Strict Red / Black / White / Yellow Persona 5 Backdrop -->
+    <div class="bg-layer" aria-hidden="true">
+      <div class="bg-halftone"></div>
+      <div class="bg-grit"></div>
+      <div class="bg-grit"></div>
+      <svg class="bg-ribbon-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <!-- Subtle dark skyline silhouette -->
+        <g fill="#0f0f0f" opacity="0.72">
+          <rect x="0" y="690" width="95" height="210" />
+          <rect x="88" y="640" width="76" height="260" />
+          <rect x="160" y="710" width="110" height="190" />
+          <rect x="1150" y="660" width="90" height="240" />
+          <rect x="1232" y="590" width="105" height="310" />
+          <rect x="1330" y="675" width="115" height="225" />
+        </g>
+
+        <!-- Iconic jagged crimson zigzag ribbon -->
+        <path
+          d="M -40 165 L 420 25 L 250 285 L 1060 110 L 890 420 L 1480 280 L 1480 410 L 790 560 L 960 250 L 140 425 L 300 160 L -40 280 Z"
+          fill="#d90416"
+          stroke="#0a0a0a"
+          stroke-width="10"
+          stroke-linejoin="miter"
+          opacity="0.92"
+        />
+
+        <!-- Bold black-outlined white stars & tiny sparkles -->
+        <g stroke="#0a0a0a" stroke-width="5" stroke-linejoin="round" fill="#ffffff">
+          <polygon transform="translate(150,120) rotate(-14) scale(0.75)" points="0,-32 9,-10 32,-10 14,5 20,28 0,14 -20,28 -14,5 -32,-10 -9,-10" />
+          <polygon transform="translate(1285,155) rotate(18) scale(0.68)" points="0,-32 9,-10 32,-10 14,5 20,28 0,14 -20,28 -14,5 -32,-10 -9,-10" />
+          <polygon transform="translate(115,740) rotate(12) scale(0.6)" points="0,-32 9,-10 32,-10 14,5 20,28 0,14 -20,28 -14,5 -32,-10 -9,-10" />
+          <polygon transform="translate(1310,730) rotate(-18) scale(0.72)" points="0,-32 9,-10 32,-10 14,5 20,28 0,14 -20,28 -14,5 -32,-10 -9,-10" />
+        </g>
+
+        <!-- Small 4-point white & red sparkles -->
+        <g fill="#ffffff">
+          <path d="M290 60 L295 76 L311 81 L295 86 L290 102 L285 86 L269 81 L285 76 Z" />
+          <path d="M1110 790 L1114 803 L1127 807 L1114 811 L1110 824 L1106 811 L1093 807 L1106 803 Z" />
+          <path d="M1365 445 L1369 456 L1380 460 L1369 464 L1365 475 L1361 464 L1350 460 L1361 456 Z" />
+        </g>
+        <g fill="#d90416">
+          <path d="M460 790 L465 804 L479 809 L465 814 L460 828 L455 814 L441 809 L455 804 Z" />
+          <path d="M980 62 L984 74 L996 78 L984 82 L980 94 L976 82 L964 78 L976 74 Z" />
+        </g>
+      </svg>
+      <div class="bg-vignette"></div>
+    </div>
+
+    <!-- Dynamic FX layer (smooth flying cards, subtle particles, shockwaves, SFX words) -->
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+    <!-- Persona 5 Screen Wipe Transition Overlay -->
+    <div id="p5-wipe" class="p5-wipe" aria-hidden="true">
+      <div class="wipe-slash wipe-red"></div>
+      <div class="wipe-slash wipe-black"></div>
+      <div class="wipe-slash wipe-white"></div>
+      <div class="wipe-star">★</div>
+    </div>
+
+    <!-- Smooth Cut-In Overlay -->
+    <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
+      <div class="cutin-speedlines"></div>
+      <div class="cutin-band">
+        <div class="cutin-kicker" id="cutin-kicker">SEVENS</div>
+        <div class="cutin-title" id="cutin-title">OPEN!</div>
+        <div class="cutin-sub" id="cutin-sub"></div>
+      </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ===================== SCREEN 1: HOME / MENU ===================== -->
+    <main id="screen-home" class="screen active">
+      <div class="home-shell">
+        <section class="home-hero">
+          <div class="hero-stickers">
+            <span class="sticker sticker-yellow">★ MULTIPLAYER</span>
+            <span class="sticker sticker-white">2–6 PLAYERS</span>
+            <span class="sticker sticker-black">ROOM CODE</span>
+          </div>
+
+          <div class="hero-comic-title">
+            <img src="/assets/logo.svg" alt="7NAN Logo" class="hero-logo-img" />
+            <div class="hero-banner-sub">
+              <span>SEVENS CARD GAME</span>
+            </div>
+          </div>
+
+          <p class="hero-desc">
+            Susun kartu dari <strong>7</strong> ke <strong>As</strong> &amp; <strong>King</strong>.
+            Buat room, kirim kode 5 huruf ke temanmu, dan habiskan kartumu paling cepat!
+          </p>
+
+          <!-- Decorative hand-drawn comic cards fan -->
+          <div class="hero-fan" id="hero-fan" aria-hidden="true"></div>
+        </section>
+
+        <section class="home-menu-panel p5-panel p5-panel-red">
+          <div class="panel-corner-mark">★ ROOM ACCESS</div>
+
+          <label class="field-group">
+            <span class="field-label">NICKNAME KAMU</span>
+            <input
+              id="input-name"
+              type="text"
+              maxlength="16"
+              placeholder="MISAL: JOKER"
+              autocomplete="off"
+            />
+          </label>
+
+          <button id="btn-create-room" class="p5-btn p5-btn-red">
+            <span class="btn-tag">01</span>
+            <span class="btn-text">BUAT ROOM BARU</span>
+            <span class="btn-arrow">▶</span>
+          </button>
+
+          <div class="menu-divider">
+            <span>ATAU MASUK KODE</span>
+          </div>
+
+          <div class="join-row">
+            <input
+              id="input-room-code"
+              class="code-input"
+              type="text"
+              maxlength="5"
+              placeholder="KODE"
+              autocomplete="off"
+            />
+            <button id="btn-join-room" class="p5-btn p5-btn-yellow">
+              <span class="btn-text">MASUK</span>
+            </button>
+          </div>
+
+          <div class="home-footer-actions">
+            <button id="btn-open-rules" class="mini-link-btn">
+              <span>?</span> ATURAN MAIN
+            </button>
+            <button id="btn-sound-toggle-home" class="mini-link-btn sound-toggle">
+              <span class="sound-icon">🔊</span> <span class="sound-label">SFX ON</span>
+            </button>
+          </div>
+
+          <div id="home-error" class="inline-error hidden"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ===================== SCREEN 2: LOBBY ===================== -->
+    <section id="screen-lobby" class="screen">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <img src="/assets/logo.svg" alt="7NAN" class="brand-logo-img" />
+          <span class="brand-sub">LOBBY</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="chip-btn sound-toggle">
+            <span class="sound-icon">🔊</span> <span class="sound-label">SFX</span>
+          </button>
+          <button id="btn-leave-lobby" class="chip-btn chip-danger">KELUAR</button>
+        </div>
+      </header>
+
+      <div class="lobby-shell">
+        <div class="lobby-left">
+          <div class="code-banner">
+            <div class="code-banner-label">★ KODE ROOM</div>
+            <div class="code-banner-value" id="lobby-code">-----</div>
+            <div class="code-banner-btns">
+              <button id="btn-copy-code" class="small-comic-btn">SALIN KODE</button>
+              <button id="btn-copy-link" class="small-comic-btn btn-yellow-fill">SALIN LINK</button>
+            </div>
+            <div class="code-hint">Bagikan kode ini ke temanmu (2–6 pemain)</div>
+          </div>
+
+          <div class="settings-card p5-panel">
+            <div class="card-heading">
+              <span class="heading-accent">★</span> ATURAN MEJA
+              <span id="settings-lock-badge" class="lock-badge hidden">HOST ONLY</span>
+            </div>
+
+            <div class="setting-row">
+              <span class="setting-label">BATAS WAKTU GILIRAN (DETIK)</span>
+              <div class="segmented" id="setting-timeout">
+                <button data-value="0" class="seg-btn active">OFF</button>
+                <button data-value="30" class="seg-btn">30</button>
+                <button data-value="20" class="seg-btn">20</button>
+                <button data-value="15" class="seg-btn">15</button>
+                <button data-value="10" class="seg-btn">10</button>
+              </div>
+            </div>
+            <div class="setting-extra">
+              <div class="setting-note">
+                Jika waktu habis, sistem otomatis <strong>memainkan kartu acak</strong> (atau <strong>fold acak</strong> jika buntu).<br />
+                Kartu awal selalu <strong>7♠</strong> &amp; yang kalah adalah pemain dengan <strong>poin fold terbanyak</strong>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-right p5-panel p5-panel-red">
+          <div class="players-header">
+            <div>
+              <div class="players-title">PEMAIN DI MEJA</div>
+              <div class="players-count" id="lobby-player-count">1 / 6</div>
+            </div>
+            <button id="btn-add-bot" class="small-comic-btn btn-yellow-fill">
+              + TAMBAH BOT
+            </button>
+          </div>
+
+          <div id="lobby-players-grid" class="lobby-players-grid"></div>
+
+          <div class="lobby-start-wrap">
+            <button id="btn-start-game" class="p5-btn p5-btn-red btn-full">
+              <span class="btn-tag">GO</span>
+              <span class="btn-text">MULAI PERMAINAN</span>
+              <span class="btn-arrow">▶</span>
+            </button>
+            <div id="lobby-wait-note" class="wait-note hidden">
+              Menunggu host memulai permainan...
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SCREEN 3: GAME TABLE ===================== -->
+    <section id="screen-game" class="screen">
+      <header class="game-topbar">
+        <div class="gt-left">
+          <img src="/assets/logo.svg" alt="7NAN" class="gt-logo-img" />
+          <span class="gt-pill" id="game-room-code">ROOM -----</span>
+          <span class="gt-pill gt-pill-red" id="ace-value-badge">A = 1/15/20</span>
+          <span class="gt-pill gt-pill-yellow hidden" id="turn-timer-pill">30s</span>
+          <span class="gt-pill gt-pill-yellow" id="game-round-badge">R1</span>
+        </div>
+        <div class="gt-right">
+          <button id="btn-game-rules" class="chip-btn">?</button>
+          <button class="chip-btn sound-toggle">
+            <span class="sound-icon">🔊</span>
+          </button>
+          <button id="btn-leave-game" class="chip-btn chip-danger">KELUAR</button>
+        </div>
+      </header>
+
+      <div class="game-layout">
+        <!-- Opponents & player plates -->
+        <div id="players-strip" class="players-strip"></div>
+
+        <!-- Turn Banner & Last Action -->
+        <div class="status-ribbon">
+          <div id="turn-indicator" class="turn-indicator">
+            <span class="turn-dot"></span>
+            <span id="turn-text">MEMUAT...</span>
+          </div>
+          <div id="last-action-ticker" class="action-ticker">—</div>
+        </div>
+
+        <!-- Main Sevens Board (4 suit lanes, A -> 7 -> K) -->
+        <div class="board-frame">
+          <div class="board-mat" id="board-mat"></div>
+        </div>
+
+        <!-- Curved Fan Hand Dock -->
+        <div class="hand-dock">
+          <div class="hand-dock-top">
+            <div class="hand-meta">
+              <span class="hand-title">KARTU KAMU</span>
+              <span class="hand-count" id="my-hand-count">0</span>
+              <button id="btn-expand-hand" class="expand-hand-btn mobile-only" type="button">
+                ⤢ LIHAT SEMUA
+              </button>
+              <span class="hand-playable-hint" id="hand-hint"></span>
+            </div>
+
+            <button id="btn-my-folds" class="fold-pile-btn" type="button">
+              <span>FOLD</span>
+              <small id="my-fold-count">0 KARTU</small>
+            </button>
+          </div>
+
+          <div class="hand-fan-viewport">
+            <div id="my-hand-cards" class="hand-fan"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SCREEN 4: RESULT / PODIUM ===================== -->
+    <section id="screen-result" class="screen">
+      <div class="result-shell p5-panel p5-panel-red">
+        <img src="/assets/logo.svg" alt="7NAN" class="result-logo-img" />
+        <div class="result-kicker">★ RESULT</div>
+        <h2 class="result-title">
+          <span class="btn-tag" id="result-round">01</span>
+          <span id="result-title">VICTORY!</span>
+          <span class="btn-arrow">▶</span>
+        </h2>
+        <div class="result-subtitle" id="result-subtitle">PERINGKAT MEJA</div>
+
+        <!-- Dramatic One-by-One Card Reveal Spotlight -->
+        <div id="reveal-spotlight" class="reveal-spotlight hidden">
+          <div class="spot-player" id="spot-player">—</div>
+          <div class="spot-stage">
+            <div class="spot-card" id="spot-card"></div>
+            <div class="spot-math">
+              <div class="spot-plus" id="spot-plus">+0</div>
+              <div class="spot-running" id="spot-running">TOTAL: 0</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="result-ranking" class="result-ranking"></div>
+
+        <div class="result-actions">
+          <button id="btn-rematch" class="p5-btn p5-btn-red">
+            <span class="btn-tag">↻</span>
+            <span class="btn-text">MAIN LAGI</span>
+            <span class="btn-arrow">▶</span>
+          </button>
+          <button id="btn-back-lobby" class="p5-btn p5-btn-yellow">
+            <span class="btn-text">KEMBALI KE LOBBY</span>
+          </button>
+        </div>
+        <div id="result-wait-note" class="wait-note hidden">
+          Menunggu keputusan host...
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MODAL: MOBILE FULL HAND PICKER ===================== -->
+    <div id="modal-hand-picker" class="modal hand-picker-modal hidden">
+      <div class="hand-picker-sheet">
+        <div class="picker-header">
+          <div>
+            <div class="modal-kicker">PILIH KARTU</div>
+            <h3 class="picker-title">SEMUA KARTU (<span id="picker-count">0</span>)</h3>
+          </div>
+          <button id="btn-close-picker" class="modal-close" type="button">✕</button>
+        </div>
+        <div id="picker-hint" class="picker-hint">Tap kartu yang menyala untuk langsung ditaruh ke meja.</div>
+        <div id="picker-grid" class="picker-grid"></div>
+      </div>
+    </div>
+
+    <!-- ===================== MODAL: ACE CLOSE CHOICE ===================== -->
+    <div id="modal-ace-choice" class="modal hidden">
+      <div class="modal-card p5-panel p5-panel-red ace-choice-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">TUTUP JALUR DENGAN AS</div>
+            <h3 class="modal-title" id="ace-choice-title">PILIH SISI PENUTUP</h3>
+          </div>
+          <button id="btn-close-ace-choice" class="modal-close" type="button">✕</button>
+        </div>
+        <p class="ace-choice-desc">Kedua ujung (2 dan K) sudah terbuka! Pilih mau menutup jalur di mana:</p>
+        <div class="ace-choice-btns">
+          <button id="btn-ace-low" class="p5-btn p5-btn-yellow" type="button">
+            <span>TUTUP DI 2 (A = 1)</span>
+          </button>
+          <button id="btn-ace-high" class="p5-btn p5-btn-red" type="button">
+            <span>TUTUP DI K (A = 15)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== MODAL: MOBILE FOLD PICKER ===================== -->
+    <div id="modal-fold-picker" class="modal hand-picker-modal hidden">
+      <div class="hand-picker-sheet">
+        <div class="picker-header">
+          <div>
+            <div class="modal-kicker">PILIH KARTU TERTUTUP</div>
+            <h3 class="picker-title">FOLD KARTU</h3>
+          </div>
+          <button id="btn-close-fold-picker" class="modal-close" type="button">✕</button>
+        </div>
+        <div class="picker-hint">Tap 1 kartu untuk di-fold tertutup (kartu 6, 7, 8 terkunci).</div>
+        <div id="fold-picker-grid" class="picker-grid"></div>
+      </div>
+    </div>
+
+    <!-- ===================== MODAL: MY SECRET FOLDED CARDS ===================== -->
+    <div id="modal-my-folds" class="modal hidden">
+      <div class="hand-picker-sheet">
+        <div class="picker-header">
+          <div>
+            <div class="modal-kicker">RAHASIA KAMU</div>
+            <h3 class="picker-title">KARTU FOLD (<span id="my-folds-total">0 POIN</span>)</h3>
+          </div>
+          <button id="btn-close-my-folds" class="modal-close" type="button">✕</button>
+        </div>
+        <div class="picker-hint">Hanya kamu yang bisa melihat kartu fold milikmu sampai game selesai.</div>
+        <div id="my-folds-grid" class="picker-grid"></div>
+      </div>
+    </div>
+
+    <!-- ===================== MODAL: RULES ===================== -->
+    <div id="modal-rules" class="modal hidden">
+      <div class="modal-card p5-panel p5-panel-red">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">HOW TO PLAY</div>
+            <h3 class="modal-title">ATURAN 7NAN (FOLD)</h3>
+          </div>
+          <button id="btn-close-rules" class="modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <ol class="rules-list">
+            <li><strong>52 Kartu</strong> dibagikan merata. Pemegang <strong>7♠</strong> wajib membuka permainan.</li>
+            <li>Pada giliranmu, keluarkan kartu <strong>7</strong> lain atau kartu berurutan di kiri/kanan jalur yang sudah terbuka.</li>
+            <li><strong>Aturan FOLD (pengganti Pass):</strong> jika kamu <strong>buntu</strong> (tidak ada kartu yang bisa jalan), kamu wajib <strong>me-fold 1 kartu tertutup</strong>. Hanya kamu yang tahu isi kartu fold-mu sampai akhir game!</li>
+            <li>Kartu <strong>6, 7, dan 8 tidak boleh di-fold</strong>.</li>
+            <li><strong>Aturan Tutup AS:</strong> saat jalur sudah mencapai <strong>2</strong> atau <strong>K</strong>, pemegang <strong>As</strong> boleh menutup jalur itu.
+              <ul>
+                <li>Tutup di <strong>2</strong> → nilai As = <strong>1 poin</strong>.</li>
+                <li>Tutup di <strong>K</strong> → nilai As = <strong>15 poin</strong>!</li>
+                <li>Tidak ada As yang keluar sepanjang game → nilai As = <strong>20 poin</strong>!</li>
+                <li>Jalur yang sudah ditutup tidak bisa dimainkan lagi — sisa kartu di tangan wajib di-fold sesuai giliran.</li>
+              </ul>
+            </li>
+            <li><strong>Penghitungan Akhir:</strong> nilai 2–10 sesuai angka, <strong>J=11, Q=12, K=13</strong>, <strong>A=1 / 15 / 20</strong>. Pemain dengan <strong>total poin fold TERBANYAK dinyatakan KALAH</strong>!</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/audio.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/music.js"></script>
+</body>
+</html>

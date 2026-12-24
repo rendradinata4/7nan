@@ -1,0 +1,14 @@
+{
+  "name": "7nan-sevens-multiplayer",
+  "version": "1.0.0",
+  "description": "Stylish multiplayer Sevens (7nan) card game with room codes, inspired by Persona 5, Deal with the Devil Casino, and manga action aesthetics.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  }
+}
