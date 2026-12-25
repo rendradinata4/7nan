@@ -62,16 +62,16 @@
       });
     }
 
-    playPass() {
+    playPass(rate = 1, volume = 1) {
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
-      gain.gain.setValueAtTime(0.14, now);
+      osc.frequency.setValueAtTime(340 * rate, now);
+      osc.frequency.exponentialRampToValueAtTime(140 * rate, now + 0.18);
+      gain.gain.setValueAtTime(0.14 * volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -152,6 +152,24 @@
     playVictory: 'victory.mp3',
     playEliminated: 'eliminated.mp3',
     playClick: 'click.mp3',
+    playBlock: 'block.mp3',
+  };
+
+  fx.playBlock = (rate = 1) => {
+    const ctx = fx.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(150 * rate, now);
+    osc.frequency.exponentialRampToValueAtTime(45 * rate, now + 0.25);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
   };
 
   // Suara klik bawaan
@@ -184,13 +202,15 @@
         .catch(() => {}); // file belum ada: pakai suara bawaan
     }
 
-    fx[method] = () => {
+    fx[method] = (rate = 1, volume = 1) => {
       if (!fx.enabled) return;
-      if (!buffer || !fx.ensureContext()) return synth();
+      // suara bawaan tidak bisa dikecilkan, jadi dilewati kalau diminta pelan
+      if (!buffer || !fx.ensureContext()) return synth(rate, volume);
       const source = fx.ctx.createBufferSource();
       const gain = fx.ctx.createGain();
       source.buffer = buffer;
-      gain.gain.value = SFX_VOLUME;
+      source.playbackRate.value = rate;
+      gain.gain.value = SFX_VOLUME * volume;
       source.connect(gain);
       gain.connect(fx.ctx.destination);
       source.start();

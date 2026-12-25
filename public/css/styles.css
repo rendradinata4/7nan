@@ -1107,6 +1107,15 @@ input[type='text']:focus {
   transition: transform 0.06s linear;
   will-change: left, top, transform;
 }
+/* Kartu yang tidak bisa dipakai: tampilannya sama seperti di tangan, tanpa glow */
+.drag-ghost.is-idle {
+  opacity: 0.85;
+  filter: saturate(0.65) brightness(0.86) drop-shadow(3px 5px 0 rgba(0, 0, 0, 0.8));
+}
+.drag-ghost.is-idle.is-protected {
+  opacity: 0.72;
+  filter: grayscale(0.7) brightness(0.78);
+}
 .drag-ghost .comic-card-svg {
   width: 100%;
   height: 100%;
@@ -1755,9 +1764,17 @@ input[type='text']:focus {
   }
 
   /* Result & modal mobile */
-  .result-shell { padding: 24px 16px; transform: none; }
-  .rank-row { padding: 9px 12px; gap: 10px; transform: none; }
-  .rank-name { font-size: 1.08rem; }
+  .result-shell { box-sizing: border-box; width: calc(100% - 16px); padding: 24px 10px; transform: none; }
+  .result-subtitle { font-size: 0.86rem; letter-spacing: 0.12em; line-height: 1.5; }
+  .result-ranking { gap: 12px; }
+  .rank-row { box-sizing: border-box; width: 100%; padding: 10px 12px; gap: 8px; transform: none; }
+  .rank-main-line { gap: 7px; min-width: 0; }
+  .rank-num { flex: 0 0 20px; width: 20px; font-size: 1rem; }
+  .rank-main-line .plate-avatar { display: none; }
+  .rank-name { min-width: 0; font-size: 0.92rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .rank-total-num { flex: 0 0 auto; white-space: nowrap; font-size: 0.88rem; }
+  .revealed-folds { justify-content: flex-start; row-gap: 6px; }
+  .mini-fold-chip { font-size: 0.7rem; }
   .result-actions { flex-direction: column; }
   .result-actions .p5-btn { width: 100%; }
   .modal-card { padding: 20px 16px; transform: none; }
@@ -2563,3 +2580,226 @@ body:has(.modal:not(.hidden)) .mp { display: none; }
 .result-title::before, .result-title::after { content: ""; position: absolute; inset: 0; }
 .result-title::before { z-index: -2; background: var(--white); transform: translate(-8px, 6px) rotate(2deg); clip-path: var(--clip-plate); }
 .result-title::after { z-index: -1; background: var(--red); clip-path: var(--clip-plate); }
+/* ==================== CUT-IN: pita selayar dan garis fokus manga ==================== */
+.cutin-speedlines { animation: cutinFocus 1.55s linear both; will-change: transform, opacity; }
+.cutin-band { flex: none; width: 160vw; padding: 26px 0; z-index: 1; animation: cutinSlide 1.55s linear both; will-change: transform; }
+.cutin-overlay::before, .cutin-overlay::after {
+  content: ''; position: absolute; left: -30vw; top: 50%; width: 160vw; height: 34px;
+  animation: cutinEdge 1.55s linear both;
+}
+.cutin-overlay::before { background: var(--white); margin-top: -118px; --r: -8deg; --from: 100%; }
+.cutin-overlay::after { background: var(--yellow); margin-top: 82px; --r: -2deg; --from: -100%; }
+
+/* Judul satu warna tanpa kotak per huruf supaya langsung terbaca */
+.cutin-title .p5-ch { background: transparent; color: var(--white); transform: none; padding: 0; animation: none; }
+.cutin-title .p5-ch.c-space { width: 0.4em; }
+.cutin-title { text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); animation: cutinTitle 1.55s linear both; }
+.cutin-kicker, .cutin-sub { animation: cutinTitle 1.55s linear both; animation-delay: 0.04s; }
+
+/* Masuk cepat lalu melambat, diam agar terbaca, keluar mengalir */
+@keyframes cutinSlide {
+  0% { transform: rotate(-5deg) translateX(-105%); opacity: 1; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  22%, 82% { transform: rotate(-5deg) translateX(0); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.6); }
+  96%, 100% { transform: rotate(-5deg) translateX(80%); opacity: 0; }
+}
+@keyframes cutinEdge {
+  0% { transform: rotate(var(--r)) translateX(var(--from)); opacity: 1; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  28%, 82% { transform: rotate(var(--r)) translateX(0); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.6); }
+  96%, 100% { transform: rotate(var(--r)) translateX(calc(var(--from) * -0.8)); opacity: 0; }
+}
+@keyframes cutinTitle {
+  0%, 8% { transform: translateX(-90px) scale(1.15); opacity: 0; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  30% { transform: translateX(0) scale(1); opacity: 1; }
+  82% { transform: translateX(14px) scale(1); opacity: 1; animation-timing-function: ease-in; }
+  96%, 100% { transform: translateX(160px) scale(1); opacity: 0; }
+}
+@keyframes cutinFocus {
+  0% { opacity: 0; transform: scale(1.35) rotate(-6deg); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  24% { opacity: 1; transform: scale(1.04) rotate(0deg); }
+  82% { opacity: 0.85; transform: scale(1) rotate(4deg); }
+  96%, 100% { opacity: 0; transform: scale(1.1) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) { .cutin-speedlines { display: none; } }
+
+/* Logo sebagai lambang transisi (animasinya sama dengan bintang sebelumnya) */
+img.wipe-star {
+  width: min(78vw, 520px);
+  height: auto;
+  max-width: none;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(8px 8px 0 var(--black));
+}
+
+/* ==================== FOLD: popup tujuan drag di tengah kanan ==================== */
+.fan-slot { touch-action: none; }
+.fold-drop {
+  position: fixed; right: 0; top: 46%; z-index: 80;
+  width: 220px; height: 190px; padding-left: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: var(--red); color: var(--white);
+  font-family: var(--font-display); letter-spacing: 0.08em;
+  clip-path: polygon(22% 0, 100% 7%, 100% 93%, 10% 100%, 0 52%);
+  pointer-events: none; opacity: 0;
+  transform: translate(110%, -50%);
+  transition: transform 0.22s var(--ease-p5), opacity 0.16s, background-color 0.12s;
+}
+.fold-drop b { font-weight: 400; font-size: 3rem; line-height: 1; text-shadow: 4px 4px 0 var(--black); }
+.fold-drop small { font-size: 0.85rem; padding: 2px 8px; background: var(--black); }
+.fold-drop.is-show { opacity: 1; transform: translate(0, -50%); }
+.fold-drop.is-show.is-hover { background: var(--yellow); color: var(--black); transform: translate(0, -50%) scale(1.16); }
+.fold-drop.is-hover b { text-shadow: none; }
+.fold-drop.is-hover small { color: var(--white); }
+@media (max-width: 900px) {
+  .fold-drop { width: 142px; height: 160px; top: 44%; }
+  .fold-drop b { font-size: 2.1rem; }
+  .fold-drop small { font-size: 0.68rem; }
+}
+
+/* ==================== GELAR: warna beda dari nama, plus efek hover ==================== */
+.rk .rk-tag {
+  background: var(--yellow); color: var(--black); padding: 4px 14px;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: transform 0.16s var(--ease-p5), background-color 0.12s, color 0.12s;
+}
+.rk .rk-tag:hover, .rk .rk-tag:focus-visible, .rk .rk-tag:active {
+  background: var(--red); color: var(--white); text-shadow: 2px 2px 0 var(--black);
+  transform: translateY(-3px) rotate(-4deg) scale(1.14);
+  clip-path: polygon(0 12%, 100% 0, 93% 55%, 100% 100%, 0 88%, 7% 48%);
+}
+.rk .rank-row .rank-name { font-size: 1.35rem; color: var(--white); }
+/* ===== Hover kartu yang tidak bisa dipakai: tetap redup, tanpa glow ===== */
+.fan-slot.is-hovered:not(.is-playable):not(.is-foldable) {
+  opacity: 0.85;
+  filter: saturate(0.65) brightness(0.86) drop-shadow(3px 5px 0 rgba(0, 0, 0, 0.8));
+}
+
+/* Badge kecurangan hanya muncul setelah ada pemain yang ketahuan. */
+.cheat-badge-pill { background: var(--white); color: var(--red); padding: 0 5px; clip-path: var(--clip-badge); }
+
+/* Penanda peluang pada zona FOLD saat kartu yang bisa dicoba sedang diseret. */
+.fold-drop.is-cheat { background: var(--black); height: 230px; gap: 2px; border-left: 0; }
+.fold-drop.is-cheat em { font-style: normal; font-size: 1.05rem; padding: 0 12px; background: var(--red); clip-path: var(--clip-badge); }
+.fold-drop.is-cheat strong { font-weight: 400; font-size: 3.4rem; line-height: 1.1; color: var(--yellow); text-shadow: 4px 4px 0 var(--red); }
+.fold-drop.is-cheat small { background: none; }
+.fold-drop.is-cheat.is-show.is-hover { background: var(--yellow); }
+.fold-drop.is-cheat.is-hover strong { color: var(--black); text-shadow: none; }
+.fold-drop.is-cheat.is-hover small { color: var(--black); }
+
+/* Overlay undian */
+.ct { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(8, 8, 8, 0.88); font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; text-align: center; animation: ctIn 0.2s ease; }
+/* Persegi 150vmax di tengah: sudut layar tetap tertutup saat berputar */
+.ct-lines { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; background: repeating-conic-gradient(rgba(255, 255, 255, 0.1) 0 1.6deg, transparent 1.6deg 8deg); animation: ctSpin 8s linear infinite; }
+.ct-box { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(92vw, 460px); transform: rotate(-3deg); }
+.ct-kicker { background: var(--yellow); color: var(--black); padding: 4px 22px; font-size: 1.2rem; clip-path: var(--clip-slash); }
+.ct-roll { display: flex; gap: 12px; }
+.ct-roll span { padding: 14px 20px; font-size: clamp(1.4rem, 7vw, 2.2rem); background: var(--slate); color: #777; clip-path: var(--clip-plate); transition: transform 0.08s; }
+.ct-roll[data-on='win'] .ct-win { background: var(--yellow); color: var(--black); transform: scale(1.14) rotate(-3deg); }
+.ct-roll[data-on='lose'] .ct-lose { background: var(--red); color: var(--white); transform: scale(1.14) rotate(3deg); }
+.ct-stamp, .ct-info { display: none; }
+.ct.is-done .ct-roll { display: none; }
+.ct.is-done .ct-stamp { display: block; width: 100%; padding: 18px 10px; font-size: clamp(2.8rem, 14vw, 4.6rem); line-height: 1.1; clip-path: polygon(0 14%, 100% 0, 95% 86%, 3% 100%); text-shadow: 5px 5px 0 var(--black); animation: ctStamp 0.4s var(--ease-p5); }
+.ct.is-done .ct-info { display: block; background: var(--black); border: 3px solid var(--white); padding: 10px 20px; font-size: 1.1rem; animation: ctRise 0.35s 0.2s var(--ease-p5) both; }
+.ct-info b { font-weight: 400; font-size: 1.7rem; color: var(--yellow); }
+.ct.is-safe .ct-stamp { background: var(--yellow); color: var(--white); }
+.ct.is-caught .ct-stamp { background: var(--red); color: var(--white); }
+.ct.is-caught { background: rgba(120, 0, 10, 0.9); }
+.ct.is-caught .ct-box { animation: ctShake 0.45s 0.25s; }
+@keyframes ctIn { from { opacity: 0; } }
+@keyframes ctSpin { to { transform: rotate(360deg); } }
+@keyframes ctStamp { from { transform: scale(3) rotate(-14deg); opacity: 0; } }
+@keyframes ctRise { from { transform: translateY(30px); opacity: 0; } }
+@keyframes ctShake { 20%, 60% { translate: -12px 6px; } 40%, 80% { translate: 12px -6px; } }
+
+/* Pembongkaran di layar hasil */
+.cheat-line { display: none; width: 100%; padding: 4px 10px; background: var(--yellow); color: var(--black); font-family: var(--font-display); letter-spacing: 0.08em; clip-path: var(--clip-plate); }
+.cheat-line.is-caught { background: var(--black); color: var(--white); border-left: 6px solid var(--yellow); }
+.cheat-line b { font-weight: 400; font-size: 1.5rem; color: var(--yellow); margin-left: 6px; }
+.cheat-line.is-show { display: block; animation: ctStamp 0.4s var(--ease-p5); }
+.rk-cheat { display: inline-block; margin-right: 10px; }
+.rk-cheat.is-caught { color: var(--yellow); }
+
+@media (max-width: 900px) {
+  .cheat-badge-pill { padding: 0 3px; }
+  .fold-drop.is-cheat { height: 190px; }
+  .fold-drop.is-cheat strong { font-size: 2.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ct-lines { display: none; } .ct.is-caught .ct-box { animation: none; } }
+@media (max-width: 900px) {
+  /* Tiga tombol di atas kartu tetap satu baris di layar sempit */
+  .expand-hand-btn, .fold-pile-btn { white-space: nowrap; flex-shrink: 0; }
+  .hand-dock-top :is(.expand-hand-btn, .fold-pile-btn) { font-size: 0.72rem; padding: 4px 7px; gap: 4px; }
+}
+
+@media (max-width: 900px) {
+  .fold-drop.is-cheat { width: 96px; height: 116px; gap: 0; padding-left: 12px; }
+  .fold-drop.is-cheat b { font-size: 1.25rem; }
+  .fold-drop.is-cheat em { font-size: 0.68rem; padding: 0 6px; }
+  .fold-drop.is-cheat strong { font-size: 1.7rem; text-shadow: 2px 2px 0 var(--red); }
+  .fold-drop.is-cheat small { font-size: 0.5rem; padding: 0; }
+  .fold-drop.is-cheat.is-hover strong { text-shadow: none; }
+  .fold-drop.is-cheat.is-show.is-hover { transform: translate(0, -50%) scale(1.1); }
+}
+
+/* Hitam-kuning memberi identitas yang sama pada label peluang di zona FOLD. */
+.fold-drop.is-cheat { background: var(--yellow); }
+.fold-drop.is-cheat::before { content: ''; position: absolute; inset: 4px 0 4px 5px; z-index: -1; background: var(--black); clip-path: inherit; }
+.fold-drop.is-cheat.is-hover::before { display: none; }
+
+/* ==================== DETAIL PEMAIN ==================== */
+.pd-list { display: flex; flex-direction: column; gap: 10px; }
+.pd-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) repeat(3, 46px); align-items: center; gap: 6px; padding: 8px 10px; background: var(--black); clip-path: var(--clip-plate); font-family: var(--font-display); letter-spacing: 0.05em; }
+.pd-row:not(.has-cheat) { grid-template-columns: 34px minmax(0, 1fr) repeat(2, 46px); }
+.pd-row.is-turn { background: var(--white); color: var(--black); }
+.pd-name { font-size: 1.05rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-name small { display: block; font-size: 0.6rem; color: var(--red); }
+.pd-stat { display: flex; flex-direction: column; align-items: center; padding: 3px 0; background: var(--slate); color: var(--white); clip-path: var(--clip-badge); line-height: 1.1; }
+.pd-stat b { font-weight: 400; font-size: 1.25rem; }
+.pd-stat small { font-size: 0.55rem; }
+.pd-stat.is-fold { background: var(--red); }
+.pd-stat.is-cheat { background: var(--yellow); color: var(--black); }
+
+@media (max-width: 900px) {
+  /* Plat pemain di HP cukup nama dan sisa kartu; sisanya ada di popup */
+  .player-plate { cursor: pointer; }
+  .player-plate .fold-badge-pill, .player-plate .cheat-badge-pill { display: none; }
+  .player-plate .plate-name { font-size: 0.8rem; }
+  .player-plate .plate-stats { font-size: 0.65rem; }
+}
+@media (max-width: 900px) {
+  .pd-row .pd-avatar { display: grid; }
+  .player-plate .card-count-pill { white-space: nowrap; }
+  /* 5-6 pemain: huruf diperkecil supaya nama panjang tetap muat */
+  .players-strip:has(.player-plate:nth-child(5)) .plate-name { font-size: 0.68rem; letter-spacing: 0; }
+  .players-strip:has(.player-plate:nth-child(5)) .card-count-pill { font-size: 0.58rem; }
+  .players-strip:has(.player-plate:nth-child(5)) .player-plate { padding-inline: 2px; }
+}
+
+/* Sisa kartu dihilangkan dari plate, nama pemain lebih lega */
+.player-plate .card-count-pill { display: none; }
+
+@media (max-width: 900px) {
+  .player-plate .plate-stats { display: none; }
+  .players-strip .player-plate { min-height: 40px; justify-content: center; text-align: center; }
+  .players-strip .player-plate .plate-name {
+    font-size: 0.9rem !important;
+    line-height: 1.15;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* Bintang bot selalu di bawah nama */
+.players-strip .player-plate .plate-name {
+    display: block;
+    text-align: center;
+}
+
+.players-strip .player-plate .plate-name .ui-icon {
+    display: block;
+    margin: 3px auto 0;
+}

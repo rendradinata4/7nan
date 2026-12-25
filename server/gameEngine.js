@@ -89,7 +89,8 @@ function sanitizeName(name) {
   const cleaned = String(name || '')
     .trim()
     .replace(/\s+/g, ' ')
-    .slice(0, 16);
+    .slice(0, 16)
+    .toUpperCase();
   return cleaned || 'PLAYER';
 }
 
@@ -363,8 +364,13 @@ function startGame(room) {
   room.firstMovePending = true;
   room.history = [];
   room.lastAction = null;
+  room.blockLog = [];
+  room.report = null;
 
   for (const p of room.players) {
+    p.held = [];
+    p.streak = 0;
+    p.cheatLog = []; // satu catatan per curang: { card, caught }
     p.hand = [];
     p.folded = [];
   }
@@ -402,6 +408,88 @@ function startGame(room) {
   return { ok: true };
 }
 
+// Penahan = pemain yang menyimpan kartu pembuka jalur korban, padahal tadi bisa memainkannya
+function findBlocks(room, victim) {
+  const gates = new Set();
+  for (const c of victim.hand) {
+    const lane = room.board[c.suit];
+    if (lane.closed || c.rank === 1) continue;
+    if (lane.low === null) { if (c.rank !== 7) gates.add(`7${c.suit}`); }
+    else if (c.rank < lane.low - 1) gates.add(`${lane.low - 1}${c.suit}`);
+    else if (c.rank > lane.high + 1) gates.add(`${lane.high + 1}${c.suit}`);
+  }
+  const blocks = [];
+  for (const p of room.players) {
+    if (p === victim) continue;
+    const cards = p.hand
+      .filter((c) => gates.has(c.id) && (p.held || []).includes(c.id))
+      .map((c) => `${c.label}${SUIT_META[c.suit].symbol}`);
+    if (!cards.length) { p.streak = 0; continue; }
+    p.streak += 1;
+    blocks.push({ blockerId: p.id, blockerName: p.name, victimId: victim.id, victimName: victim.name, cards, streak: p.streak });
+  }
+  return blocks;
+}
+
+function buildReport(room, results) {
+  const log = room.blockLog;
+  const pairs = {};
+  for (const b of log) {
+    const k = b.blockerId + b.victimId;
+    pairs[k] = pairs[k] || { blockerName: b.blockerName, victimName: b.victimName, cards: new Set(), points: 0 };
+    b.cards.forEach((c) => pairs[k].cards.add(c));
+    pairs[k].points += getCardValue(b.card, room.aceValue);
+  }
+  const secrets = Object.values(pairs)
+    .map((s) => ({ ...s, cards: [...s.cards] }))
+    .sort((a, b) => b.points - a.points);
+
+  const made = (id) => log.filter((b) => b.blockerId === id);
+  const got = (id) => new Set(log.filter((b) => b.victimId === id).map((b) => b.card.id)).size;
+  const top = (fn) => Math.max(...results.map((r) => fn(r)));
+  const maxMade = top((r) => made(r.id).length);
+  const maxGot = top((r) => got(r.id));
+  const maxPts = results[0].totalPoints;
+  const maxFold = top((r) => r.foldedCount);
+  const biggest = Math.max(0, ...log.map((b) => getCardValue(b.card, room.aceValue)));
+  room.stats = room.stats || {};
+  const maxCheat = top((r) => r.cheats.length);
+  const cheaters = results
+    .filter((r) => r.cheats.length)
+    .map((r) => ({ name: r.name, cheats: r.cheats, caughtCount: r.caughtCount, basePoints: r.basePoints, multiplier: r.multiplier, totalPoints: r.totalPoints }));
+
+  const titles = results.map((r) => {
+    const mine = made(r.id);
+    const st = (room.stats[r.id] = room.stats[r.id] || { win: 0, loss: 0, block: 0, lastLost: false });
+    const list = [
+      [r.caughtCount >= 2, 'Apes Total'],
+      [r.cheats.length > 0 && r.caughtCount === 0, 'Licin Banget'],
+      [maxCheat > 0 && r.cheats.length === maxCheat, 'Tukang Curang'],
+      [maxMade > 0 && mine.length === maxMade, 'Raja Blok'],
+      [mine.some((b) => b.streak >= 3), 'Tembok Berjalan'],
+      [mine.some((b) => getCardValue(b.card, room.aceValue) === biggest), 'Penjagal'],
+      [st.lastLost && !r.isLoser, 'Bangkit dari Kubur'],
+      [maxPts > 0 && r.totalPoints === maxPts, 'Paling Sengsara'],
+      [maxGot > 0 && got(r.id) === maxGot, 'Samsak Meja'],
+      [!r.isLoser && maxPts - r.totalPoints <= 3 && maxPts > 0, 'Selamat Tipis'],
+      [r.totalPoints === 0, 'Mulus Tanpa Lecet'],
+      [r.foldedCards.filter((c) => c.rank === 1).length >= 2, 'Kolektor As'],
+      [maxFold > 0 && r.foldedCount === maxFold, 'Tukang Lipat'],
+      [got(r.id) === 0, 'Hoki Parah'],
+      [mine.length === 0, 'Anak Baik'],
+    ].filter(([ok]) => ok).map(([, t]) => t).slice(0, 3);
+    st[r.isLoser ? 'loss' : 'win'] += 1;
+    st.block += mine.length;
+    st.lastLost = r.isLoser;
+    return { name: r.name, list };
+  });
+
+  const standings = results
+    .map((r) => ({ name: r.name, ...room.stats[r.id] }))
+    .sort((a, b) => b.win - a.win || a.loss - b.loss || b.block - a.block);
+  return { secrets, titles, standings, cheaters };
+}
+
 function finalizeGame(room) {
   room.phase = 'finished';
   room.turnDeadline = null;
@@ -411,7 +499,11 @@ function finalizeGame(room) {
     room.aceValue = 20;
   }
 
-  const computed = room.players.map((p) => ({
+  const computed = room.players.map((p) => {
+    const log = p.cheatLog || [];
+    const caughtCount = log.filter((x) => x.caught).length;
+    const basePoints = getFoldTotal(p.folded, room.aceValue);
+    return {
     id: p.id,
     name: p.name,
     avatarIndex: p.avatarIndex,
@@ -421,8 +513,13 @@ function finalizeGame(room) {
       points: getCardValue(c, room.aceValue),
     })),
     foldedCount: p.folded.length,
-    totalPoints: getFoldTotal(p.folded, room.aceValue),
-  }));
+    cheats: log.map((x) => ({ card: `${x.card.label}${SUIT_META[x.card.suit].symbol}`, caught: x.caught })),
+    caughtCount,
+    basePoints,
+    multiplier: 1 + caughtCount, // tiap ketahuan menambah 1 pengali
+    totalPoints: basePoints * (1 + caughtCount),
+    };
+  });
 
   // Sort HIGHEST total points first (most points = KALAH / LOSER!)
   computed.sort((a, b) => b.totalPoints - a.totalPoints || b.foldedCount - a.foldedCount);
@@ -438,6 +535,7 @@ function finalizeGame(room) {
   });
 
   room.results = computed;
+  room.report = buildReport(room, computed);
   const loser = computed[0];
   if (loser) {
     pushHistory(room, 'finish', `GAME SELESAI! ${loser.name} KALAH (${loser.totalPoints} poin).`);
@@ -478,6 +576,7 @@ function playCard(room, playerId, cardId, position = null) {
     return { error: 'Kartu itu tidak bisa dimainkan sekarang.' };
   }
 
+  current.held = getPlayableCards(room, current).map((c) => c.id).filter((id) => id !== cardId);
   current.hand.splice(cardIdx, 1);
   const placed = placeCardOnBoard(room, card, position);
   if (placed.closed) {
@@ -554,8 +653,10 @@ function foldCard(room, playerId, cardId) {
     return { error: 'Kartu 6, 7, dan 8 tidak boleh di-fold selama jalur masih terbuka!' };
   }
 
+  const blocks = findBlocks(room, current);
   current.hand.splice(cardIdx, 1);
   current.folded.push(card);
+  for (const b of blocks) room.blockLog.push({ ...b, card });
 
   const text = `${current.name} melakukan FOLD (kartu tertutup)`;
   room.lastAction = {
@@ -573,6 +674,56 @@ function foldCard(room, playerId, cardId) {
     ok: true,
     finished,
     eventType: 'fold',
+    blocks,
+    playerName: current.name,
+    playerId: current.id,
+  };
+}
+
+// Curang = fold padahal masih punya kartu yang bisa jalan
+function getCheatCards(room, player) {
+  if (room.firstMovePending || getPlayableCards(room, player).length === 0) return [];
+  return getFoldableCards(room, player);
+}
+
+function cheatFold(room, playerId, cardId) {
+  if (room.phase !== 'playing') return { error: 'Game belum berlangsung.' };
+  const current = room.players[room.turnIndex];
+  if (!current || current.id !== playerId) return { error: 'Bukan giliran kamu.' };
+  const card = getCheatCards(room, current).find((c) => c.id === cardId);
+  if (!card) return { error: 'Kartu ini tidak bisa dipakai curang.' };
+
+  const caught = crypto.randomInt(2) === 1; // undian 50:50, hanya di server
+  // Kartu yang sengaja ditahan tetap dihitung untuk KENA BLOK
+  current.held = getPlayableCards(room, current).map((c) => c.id).filter((id) => id !== cardId);
+  current.hand.splice(current.hand.indexOf(card), 1);
+  current.folded.push(card);
+  current.cheatLog = current.cheatLog || [];
+  current.cheatLog.push({ card, caught });
+
+  const count = current.cheatLog.length;
+  const caughtCount = current.cheatLog.filter((x) => x.caught).length;
+  // Yang lolos harus terlihat persis seperti fold biasa bagi pemain lain
+  const text = caught
+    ? `${current.name} KETAHUAN CURANG! (ke-${caughtCount})`
+    : `${current.name} melakukan FOLD (kartu tertutup)`;
+  room.lastAction = {
+    type: 'fold',
+    playerId: current.id,
+    playerName: current.name,
+    card: null,
+    text,
+    timestamp: Date.now(),
+  };
+  pushHistory(room, caught ? 'cheat' : 'fold', text, { playerId: current.id });
+
+  const { finished } = advanceTurnOrFinish(room);
+  return {
+    ok: true,
+    finished,
+    caught,
+    count,
+    caughtCount,
     playerName: current.name,
     playerId: current.id,
   };
@@ -685,7 +836,10 @@ function serializeRoomForPlayer(room, viewerPlayerId) {
     }
   }
 
+  const cheatIds = isViewerTurn ? getCheatCards(room, viewer).map((c) => c.id) : [];
+
   return {
+    cheatIds,
     code: room.code,
     phase: room.phase,
     hostId: room.hostId,
@@ -706,6 +860,7 @@ function serializeRoomForPlayer(room, viewerPlayerId) {
       avatarIndex: p.avatarIndex,
       cardCount: p.hand.length,
       foldedCount: p.folded.length,
+      caughtCount: (p.cheatLog || []).filter((x) => x.caught).length, // publik: hanya yang ketahuan
       totalLosses: p.totalLosses,
       isHost: p.id === room.hostId,
     })),
@@ -721,6 +876,7 @@ function serializeRoomForPlayer(room, viewerPlayerId) {
     mustFold,
     foldableIds,
     results: room.phase === 'finished' ? room.results : [],
+    report: room.phase === 'finished' ? room.report : null,
     lastAction: room.lastAction,
     history: room.history.slice(0, 12),
   };
@@ -739,6 +895,7 @@ module.exports = {
   startGame,
   playCard,
   foldCard,
+  cheatFold,
   forceSkipTurn,
   chooseBotMove,
   chooseRandomTimeoutMove,

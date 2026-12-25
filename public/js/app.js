@@ -232,10 +232,23 @@
     document.querySelectorAll('.is-drag-target, .is-drag-hover').forEach((el) => {
       el.classList.remove('is-drag-target', 'is-drag-hover');
     });
-    const foldZone = $('btn-my-folds');
-    if (foldZone) {
-      foldZone.classList.remove('is-fold-drop-target', 'is-fold-drop-hover');
+    $('fold-drop')?.classList.remove('is-show', 'is-hover');
+  }
+
+  // Popup FOLD di tengah kanan, hanya muncul saat kartu fold sedang di-drag
+  function getFoldDrop(isCheat = false) {
+    let el = $('fold-drop');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'fold-drop';
+      el.className = 'fold-drop';
+      document.body.appendChild(el);
     }
+    el.classList.toggle('is-cheat', isCheat);
+    el.innerHTML = isCheat
+      ? '<b>FOLD</b><em>CURANG</em><strong>50%</strong><small>PELUANG LOLOS</small>'
+      : '<b>FOLD</b><small>LEPAS DI SINI</small>';
+    return el;
   }
 
   let pendingAceChoice = null;
@@ -296,6 +309,14 @@
     setTimeout(() => ghost.remove(), 650);
   }
 
+  function cheatCardNow(card, sourceEl, rectOverride = null) {
+    launchFoldAnimation(sourceEl, state ? state.myPlayerId : null, rectOverride);
+    socket.emit('game:cheatFold', { cardId: card.id }, (res) => {
+      if (!res || res.error) return showToast((res && res.error) || 'Gagal curang.', true);
+      window.cheatFX.reveal(res);
+    });
+  }
+
   function playCardNow(card, sourceEl, rectOverride = null, positionOverride = null) {
     if (card.rank === 1 && positionOverride === null && state && state.playableMap) {
       const targets = state.playableMap[card.id] || [];
@@ -321,7 +342,7 @@
     });
   }
 
-  function attachCardInteraction(btn, card, isFoldMode = false) {
+  function attachCardInteraction(btn, card, isFoldMode = false, canCheat = false) {
     btn.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
       if (btn.disabled) return;
@@ -342,7 +363,7 @@
         ? document.querySelector(`.suit-lane[data-suit="${card.suit}"]`)
         : null;
       const boardFrame = document.querySelector('.board-frame');
-      const foldZone = $('btn-my-folds');
+      const foldZone = isFoldMode || canCheat ? getFoldDrop(canCheat) : null;
 
       const onMove = (ev) => {
         const dx = ev.clientX - startX;
@@ -357,13 +378,12 @@
           ghost.style.left = `${ev.clientX}px`;
           ghost.style.top = `${ev.clientY}px`;
           document.body.appendChild(ghost);
-          if (isFoldMode && foldZone) {
-            foldZone.classList.add('is-fold-drop-target');
-          } else {
+          if (foldZone) foldZone.classList.add('is-show');
+          if (!isFoldMode) {
             if (targetLane) targetLane.classList.add('lane-drop-active');
             if (targetZone) targetZone.classList.add('is-drag-target');
           }
-          activeDrag = { card, ghost };
+          activeDrag = { cancel: () => finish(null, true) };
         }
 
         if (dragging && ghost) {
@@ -373,11 +393,10 @@
           ghost.style.top = `${ev.clientY}px`;
           ghost.style.setProperty('--drag-tilt', `${vx.toFixed(1)}deg`);
 
-          if (isFoldMode && foldZone) {
-            const overFold = isPointerOverEl(ev.clientX, ev.clientY, foldZone, 36);
-            foldZone.classList.toggle('is-fold-drop-hover', overFold);
-          } else {
-            const overBoard = isPointerOverEl(ev.clientX, ev.clientY, boardFrame, 24);
+          const overFold = isPointerOverEl(ev.clientX, ev.clientY, foldZone, 24);
+          if (foldZone) foldZone.classList.toggle('is-hover', overFold);
+          if (!isFoldMode) {
+            const overBoard = !overFold && isPointerOverEl(ev.clientX, ev.clientY, boardFrame, 24);
             if (targetLane) targetLane.classList.toggle('lane-drop-hover', overBoard);
             if (targetZone) targetZone.classList.toggle('is-drag-hover', overBoard);
           }
@@ -385,6 +404,9 @@
       };
 
       const finish = (ev, cancelled = false) => {
+        // Cek posisi sebelum popup disembunyikan
+        const onFold = !cancelled && isPointerOverEl(ev.clientX, ev.clientY, foldZone, 24);
+        activeDrag = null;
         btn.removeEventListener('pointermove', onMove);
         btn.removeEventListener('pointerup', onUp);
         btn.removeEventListener('pointercancel', onCancel);
@@ -398,7 +420,7 @@
               if (isMobile) {
                 openFoldPickerModal();
               } else {
-                showToast('Drag kartu ini ke tombol FOLD untuk melipatnya!');
+                showToast('Drag kartu ini ke kanan layar untuk fold!');
               }
             } else {
               playCardNow(card, btn);
@@ -416,9 +438,11 @@
 
         if (!cancelled) {
           if (isFoldMode) {
-            if (isPointerOverEl(ev.clientX, ev.clientY, foldZone, 42)) {
+            if (onFold) {
               foldCardNow(card, btn, ghostRect);
             }
+          } else if (onFold) {
+            cheatCardNow(card, btn, ghostRect);
           } else if (isPointerOverEl(ev.clientX, ev.clientY, boardFrame, 30)) {
             playCardNow(card, btn, ghostRect);
           }
@@ -431,6 +455,64 @@
       btn.addEventListener('pointermove', onMove);
       btn.addEventListener('pointerup', onUp);
       btn.addEventListener('pointercancel', onCancel);
+    });
+  }
+
+  // Drag iseng: kartu mengikuti jari lalu kembali ke tempatnya, tidak mengirim apa pun ke server.
+  // Listener dipasang di window supaya tidak putus saat tangan digambar ulang oleh giliran lawan.
+  function attachIdleDrag(btn, card, canCheat = false) {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const id = e.pointerId;
+      const home = btn.getBoundingClientRect();
+      let ghost = null;
+      const zone = canCheat ? getFoldDrop(true) : null;
+
+      const move = (ev) => {
+        if (ev.pointerId !== id) return;
+        if (!ghost) {
+          if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= 10) return;
+          ghost = document.createElement('div');
+          ghost.className = 'drag-ghost is-idle';
+          ghost.classList.toggle('is-protected', btn.classList.contains('is-protected'));
+          ghost.innerHTML = createComicCardSVG(card.suit, card.rank);
+          document.body.appendChild(ghost);
+          btn.classList.add('is-dragging');
+          zone?.classList.add('is-show');
+        }
+        ghost.style.left = `${ev.clientX}px`;
+        ghost.style.top = `${ev.clientY}px`;
+        zone?.classList.toggle('is-hover', isPointerOverEl(ev.clientX, ev.clientY, zone, 24));
+      };
+
+      const end = (ev) => {
+        if (ev.pointerId !== id) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if (!ghost) return;
+        const onZone = zone && ev.type === 'pointerup' && isPointerOverEl(ev.clientX, ev.clientY, zone, 24);
+        zone?.classList.remove('is-show', 'is-hover');
+        if (onZone && (state?.cheatIds || []).includes(card.id)) {
+          const rect = ghost.getBoundingClientRect();
+          ghost.remove();
+          cheatCardNow(card, btn, rect);
+          return;
+        }
+        const back = ghost;
+        back.style.transition = 'left 0.25s ease, top 0.25s ease';
+        back.style.left = `${home.left + home.width / 2}px`;
+        back.style.top = `${home.top + home.height * 0.62}px`;
+        setTimeout(() => {
+          back.remove();
+          btn.classList.remove('is-dragging');
+        }, 260);
+      };
+
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
     });
   }
 
@@ -494,6 +576,9 @@
     if (!modal || modal.classList.contains('hidden') || !state) return;
     const isMyTurn = state.turnPlayerId === state.myPlayerId;
     const foldableSet = new Set(state.foldableIds || []);
+    modal.querySelector('.modal-kicker').textContent = 'PILIH KARTU TERTUTUP';
+    modal.querySelector('.picker-title').textContent = 'FOLD KARTU';
+    modal.querySelector('.picker-hint').textContent = 'Tap 1 kartu untuk di-fold tertutup (kartu 6, 7, 8 terkunci).';
     const grid = $('fold-picker-grid');
     grid.innerHTML = '';
 
@@ -676,6 +761,7 @@
     const prevTurn = lastTurnPlayerId;
     const prevRound = lastRoundNumber;
     state = nextState;
+    if (state.phase !== 'playing') $('modal-players').classList.add('hidden');
     if (state.serverNow) {
       serverClockOffset = state.serverNow - Date.now();
     }
@@ -769,6 +855,28 @@
     }
   }
 
+  // Popup berisi kartu, fold, dan curang (yang ketahuan) semua pemain
+  function renderPlayersModal() {
+    if ($('modal-players').classList.contains('hidden') || !state) return;
+    const stat = (label, value, tone = '') =>
+      `<span class="pd-stat ${value ? tone : ''}"><b>${value}</b><small>${label}</small></span>`;
+    $('players-detail').innerHTML = state.players
+      .map((p) => {
+        const av = AVATAR_STYLES[p.avatarIndex % AVATAR_STYLES.length];
+        const isTurn = p.id === state.turnPlayerId;
+        const tag = [p.id === state.myPlayerId ? 'KAMU' : '', isTurn ? 'GILIRAN' : ''].filter(Boolean).join(' • ');
+        return `
+          <div class="pd-row ${isTurn ? 'is-turn' : ''} ${p.caughtCount ? 'has-cheat' : ''}">
+            <div class="plate-avatar pd-avatar" style="background:${av.bg};color:${av.fg}">${escapeHtml((p.name || '?').slice(0, 1))}</div>
+            <div class="pd-name">${escapeHtml(p.name)}${p.isBot ? ' ★' : ''}<small>${tag}</small></div>
+            ${stat('KARTU', p.cardCount)}
+            ${stat('FOLD', p.foldedCount, 'is-fold')}
+            ${p.caughtCount ? stat('CURANG', p.caughtCount, 'is-cheat') : ''}
+          </div>`;
+      })
+      .join('');
+  }
+
   function renderGame() {
     $('game-room-code').textContent = `ROOM ${state.code}`;
     const aceBadge = $('ace-value-badge');
@@ -782,7 +890,7 @@
       aceBadge.textContent = 'A = 1/15/20';
       aceBadge.classList.remove('ace-value-high');
     }
-    $('game-round-badge').textContent = `R${state.roundNumber}`;
+    $('game-round-badge').textContent = `ROUND ${state.roundNumber}`;
 
     // Players strip
     const strip = $('players-strip');
@@ -802,6 +910,9 @@
       const foldHtml = p.foldedCount > 0
         ? `<span class="fold-badge-pill">FOLD ${p.foldedCount}</span>`
         : '';
+      const cheatHtml = p.caughtCount > 0
+        ? `<span class="cheat-badge-pill">CURANG ${p.caughtCount}x</span>`
+        : '';
 
       plate.innerHTML = `
         <div class="plate-avatar" style="background:${av.bg};color:${av.fg}">${escapeHtml(initial)}</div>
@@ -810,11 +921,14 @@
           <div class="plate-stats">
             <span class="card-count-pill">${p.cardCount} CARD</span>
             ${foldHtml}
+            ${cheatHtml}
           </div>
         </div>
       `;
       strip.appendChild(plate);
     });
+
+    renderPlayersModal();
 
     // Turn indicator
     const isMyTurn = state.turnPlayerId === state.myPlayerId;
@@ -942,6 +1056,8 @@
     $('my-fold-count').textContent = `${state.myFolded ? state.myFolded.length : 0} KARTU`;
     foldBtn.classList.toggle('is-fold-mode', isMyTurn && mustFold);
 
+    const cheatSet = new Set(state.cheatIds || []);
+
     const hint = $('hand-hint');
     if (state.myHand.length === 0) {
       hint.textContent = 'Kartu habis — menunggu akhir ronde...';
@@ -951,8 +1067,8 @@
       } else if (mustFold) {
         const isMobile = window.innerWidth <= 900;
         hint.textContent = isMobile
-          ? 'Buntu! Tap tombol FOLD untuk pilih kartu.'
-          : 'Buntu! Drag kartu merah ke tombol FOLD!';
+          ? 'Buntu! Drag kartu ke kanan, atau tap FOLD.'
+          : 'Buntu! Drag kartu merah ke kanan layar!';
       } else {
         hint.textContent = `${playableSet.size} kartu siap dimainkan!`;
       }
@@ -994,6 +1110,7 @@
     const safeEdge = isMobile ? cardW + 22 : 140;
     let globalIdx = 0;
 
+    activeDrag?.cancel(); // kartu akan dibuat ulang, batalkan drag yang berjalan
     rows.forEach((rowDef) => {
       const rowTotal = rowDef.cards.length;
       const maxSpread = Math.max(
@@ -1036,7 +1153,8 @@
         btn.style.setProperty('--deal-delay', `${myGlobal * 24}ms`);
         btn.setAttribute('aria-label', `${card.label} ${SUIT_SYMBOL[card.suit]}`);
         btn.innerHTML = createComicCardSVG(card.suit, card.rank);
-        btn.disabled = !(canPlay || canFold);
+        // Semua kartu boleh di-drag; yang menentukan bisa ditaruh atau tidak tetap aturan main
+        btn.setAttribute('aria-disabled', String(!(canPlay || canFold)));
 
         if (canHover) {
           btn.addEventListener('mouseenter', () => {
@@ -1054,7 +1172,9 @@
         }
 
         if (canPlay || canFold) {
-          attachCardInteraction(btn, card, canFold);
+          attachCardInteraction(btn, card, canFold, canPlay && cheatSet.has(card.id));
+        } else {
+          attachIdleDrag(btn, card, cheatSet.has(card.id));
         }
 
         rowButtons.push(btn);
@@ -1136,6 +1256,7 @@
           <div class="rank-total-num">0 POIN</div>
         </div>
         <div class="revealed-folds">${chipsHtml}</div>
+        ${window.cheatFX.resultLine(r)}
       `;
       list.appendChild(row);
       return { r, row, numEl: row.querySelector('.rank-total-num'), iconEl: row.querySelector('.rank-num'), loserSlot: row.querySelector('.loser-slot'), chips: Array.from(row.querySelectorAll('[data-chip-idx]')) };
@@ -1172,6 +1293,22 @@
           window.soundFX.playCard();
         }, delay)
       );
+    }
+
+    // Bongkar kecurangan: baru di sini pengali dijatuhkan
+    if (rowRefs.some(({ r }) => r.cheats.length)) {
+      delay += 1100;
+      resultRevealTimers.push(
+        setTimeout(() => {
+          rowRefs.forEach(({ r, row, numEl }) => {
+            if (!r.cheats.length) return;
+            row.querySelector('.cheat-line').classList.add('is-show');
+            if (r.caughtCount) window.cheatFX.countUp(numEl, r.basePoints, r.totalPoints);
+          });
+          window.soundFX.playBlock();
+        }, delay)
+      );
+      delay += 900;
     }
 
     delay += 1300;
@@ -1246,8 +1383,15 @@
     } else if (fx.type === 'play') {
       window.soundFX.playCard();
       setTimeout(() => burstOnCardSlot(lastPlacedCardId, 'yellow'), 50);
+    } else if (fx.type === 'cheat') {
+      // Si pencurang sudah punya animasinya sendiri
+      if (fx.playerId !== (state && state.myPlayerId)) {
+        window.soundFX.playEliminated();
+        launchFoldAnimation(null, fx.playerId);
+        triggerCutIn(fx.playerName || 'PLAYER', 'CURANG!', `KETAHUAN ${fx.count}x DI RONDE INI`, 'red');
+      }
     } else if (fx.type === 'fold') {
-      window.soundFX.playPass();
+      window.soundFX.playPass(1, 0.55);
       if (fx.playerId && fx.playerId !== (state && state.myPlayerId)) {
         launchFoldAnimation(null, fx.playerId);
       }
@@ -1481,6 +1625,18 @@
     });
   }
 
+  // Di HP, tap nama pemain untuk membuka detail semua pemain
+  const playersModal = $('modal-players');
+  $('players-strip').addEventListener('click', (e) => {
+    if (!e.target.closest('.player-plate') || !window.matchMedia('(max-width: 900px)').matches) return;
+    playersModal.classList.remove('hidden');
+    renderPlayersModal();
+  });
+  $('btn-close-players').addEventListener('click', () => playersModal.classList.add('hidden'));
+  playersModal.addEventListener('click', (e) => {
+    if (e.target === playersModal) playersModal.classList.add('hidden');
+  });
+
   const rulesModal = $('modal-rules');
   $('btn-open-rules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
   $('btn-game-rules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
@@ -1493,6 +1649,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (rulesModal) rulesModal.classList.add('hidden');
+      playersModal.classList.add('hidden');
       if (pickerModal) pickerModal.classList.add('hidden');
       if (myFoldsModal) myFoldsModal.classList.add('hidden');
       if (foldPickerModal) foldPickerModal.classList.add('hidden');

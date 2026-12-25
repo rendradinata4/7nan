@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>7NAN • Tes Punishment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Rubik+Mono+One&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .test-shell { width: min(680px, 94vw); margin: auto; padding: 28px; }
+    .test-intro { max-width: 540px; margin: 0 auto 18px; color: var(--white); line-height: 1.55; }
+    .test-intro strong { color: var(--yellow); }
+    .test-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 18px auto 26px; }
+    .test-controls .p5-btn { min-width: 180px; }
+    .test-score { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 18px auto 8px; color: var(--yellow); font: 1rem var(--font-display); letter-spacing: .06em; }
+    .test-score input { width: 100px; padding: 8px 10px; border: 3px solid var(--red); background: var(--white); color: var(--black); font: 700 1rem var(--font-body); }
+    .test-players { position: fixed; top: 8px; left: 8px; opacity: 0; pointer-events: none; }
+    @media (max-width: 900px) { .test-shell { padding: 22px 12px; } .test-intro { font-size: .9rem; } }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="bg-layer" aria-hidden="true"><div class="bg-halftone"></div><div class="bg-grit"></div></div>
+    <section id="screen-result" class="screen active">
+      <main class="result-shell p5-panel p5-panel-red test-shell">
+        <img src="/assets/logo.svg" alt="7NAN" class="result-logo-img" />
+        <div class="result-kicker">★ MODE TES</div>
+        <h1 class="result-title">PUNISHMENT</h1>
+        <p class="test-intro">Simulasi pemain kalah tanpa hitung mundur dan tanpa tahap bagi kartu. <strong>Salah arah menambah lima kocokan</strong> dan memunculkan popup. Jumlah kocokan naik mengikuti poin pemain.</p>
+        <div class="rank-row rank-row-wrap is-loser is-loser-reveal">
+          <div class="rank-main-line"><div class="rank-num">×</div><div class="rank-name">PLAYER TES <span class="loser-slot"><span class="loser-stamp-pill">KALAH!</span></span></div><div class="rank-total-num">96 POIN</div></div>
+          <div class="revealed-folds"><span class="mini-fold-chip">TES FITUR</span></div>
+        </div>
+        <label class="test-score" for="test-points">POIN PEMAIN KALAH <input id="test-points" type="number" min="0" max="500" step="1" value="96" /></label>
+        <div class="test-controls">
+          <button id="btn-start-punish" class="p5-btn p5-btn-red hidden" hidden type="button"><span class="btn-text">JALANKAN HUKUMAN</span><span class="btn-arrow">▶</span></button>
+          <button id="btn-rematch" class="p5-btn p5-btn-yellow" type="button"><span class="btn-text">COBA MULAI RONDE</span><span class="btn-arrow">▶</span></button>
+          <button id="btn-test-reset" class="p5-btn p5-btn-red" type="button"><span class="btn-text">ULANGI SIMULASI</span></button>
+        </div>
+        <div id="result-wait-note" class="wait-note">Tombol ronde akan terbuka setelah punishment selesai.</div>
+      </main>
+    </section>
+    <div id="players-strip" class="test-players"></div>
+  </div>
+  <script src="/js/punishRules.js"></script>
+  <script>
+    (() => {
+      const handlers = new Map();
+      const listeners = (name) => handlers.get(name) || [];
+      const emitState = () => listeners('punish:state').forEach((fn) => fn(punish ? { ...punish, sequence: [...punish.sequence] } : null));
+      let punish;
+      const startChallenge = () => {
+        punish.phase = 'shuffle';
+        punish.sequence = window.punishRules.makeSequence(punish.totalPoints);
+        punish.need = punish.sequence.length;
+        punish.done = 0;
+        punish.penalties = 0;
+        emitState();
+      };
+      const socket = {
+        on(name, fn) { handlers.set(name, [...listeners(name), fn]); },
+        emit(name, data = {}) {
+          if (name === 'punish:start' && punish.phase === 'pending') startChallenge();
+          if (name === 'punish:act' && data.step === 'shuffle' && punish.phase === 'shuffle') {
+            const result = window.punishRules.applyShuffle(punish, data.direction);
+            if (result.complete) punish.phase = 'done';
+            emitState();
+          } else if (name === 'punish:act' && data.step === 'taunt') listeners('punish:taunt').forEach((fn) => fn());
+        },
+      };
+      window.gameSocket = socket;
+      window.soundFX = { playCard() {}, playEliminated() {} };
+      window.testPunishReset = () => {
+        const totalPoints = Math.max(0, Number(document.getElementById('test-points').value) || 0);
+        document.querySelector('.rank-total-num').textContent = `${totalPoints} POIN`;
+        punish = { phase: 'pending', version: 2, loserId: 'me', name: 'PLAYER TES', totalPoints, done: 0, need: 0, sequence: [], penalties: 0 };
+        listeners('room:state').forEach((fn) => fn({ myPlayerId: 'me' }));
+        emitState();
+      };
+      document.getElementById('btn-test-reset').addEventListener('click', window.testPunishReset);
+      document.getElementById('btn-rematch').addEventListener('click', (event) => {
+        if (event.currentTarget.disabled) return;
+        document.getElementById('result-wait-note').textContent = 'SIMULASI: ronde baru berhasil dibuka.';
+      });
+    })();
+  </script>
+  <script src="/js/punish.js"></script>
+  <script>window.testPunishReset();</script>
+</body>
+</html>

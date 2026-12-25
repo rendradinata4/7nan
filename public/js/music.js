@@ -20,10 +20,9 @@
 
   // Volume BGM milik tiap pemain, disimpan di perangkat masing-masing
   let level = 1; // 0 sampai 1, dikalikan VOLUME
-  let muted = false;
   try {
     const saved = JSON.parse(localStorage.getItem('bgm-volume'));
-    if (saved) { level = saved.level; muted = saved.muted; }
+    if (saved) level = saved.muted ? 0 : saved.level; // bekas tombol mute jadi slider 0
   } catch (_) {}
 
   // iPhone/iPad mengabaikan audio.volume, jadi di sana volume diatur lewat Web Audio
@@ -44,6 +43,8 @@
       ctx.createMediaElementSource(audio).connect(gain);
       gain.connect(ctx.destination);
       applyVolume();
+  // iOS 16.4+: suara game tetap keluar walaupun tombol senyap HP aktif
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
@@ -100,7 +101,6 @@
     <div class="mp-panel" data-name="vol" hidden>
       <span class="mp-label">VOLUME MUSIK</span>
       <input type="range" min="0" max="100" aria-label="Volume musik">
-      <button class="mp-mute"></button>
     </div>
     <div class="mp-panel" data-name="player" hidden>
       <span class="mp-label">NOW PLAYING</span>
@@ -161,19 +161,17 @@
   const slider = q('input[type=range]');
   function showVolume() {
     slider.value = Math.round(level * 100);
-    q('.mp-mute').textContent = muted ? 'NYALAKAN MUSIK' : 'MUTE MUSIK';
-    volTabs.forEach((b) => { b.textContent = muted || level === 0 ? '🔇' : '🔊'; });
+    volTabs.forEach((b) => { b.textContent = level === 0 ? '🔇' : '🔊'; });
     sfxBtn.textContent = fx.enabled ? 'SFX: NYALA' : 'SFX: MATI';
   }
   function saveVolume() {
-    try { localStorage.setItem('bgm-volume', JSON.stringify({ level, muted })); } catch (_) {}
+    try { localStorage.setItem('bgm-volume', JSON.stringify({ level })); } catch (_) {}
     applyVolume();
     showVolume();
     sync();
   }
   slider.addEventListener('input', () => {
     level = slider.value / 100;
-    muted = false;
     saveVolume();
   });
   showVolume();
@@ -239,7 +237,8 @@
     }
     audio.loop = !inRoom || TRACKS.length < 2;
     // Di room cukup di-mute, supaya lagu tetap berjalan dan bisa berganti sendiri
-    audio.muted = muted;
+    // Di iPhone lagunya tetap "diputar" dengan gain 0, supaya SFX tidak ikut senyap
+    audio.muted = !gain && level === 0;
     if (paused) audio.pause();
     else if (audio.paused) audio.play().catch(() => {});
 
@@ -268,11 +267,6 @@
     if (b === sfxBtn) {
       fx.toggle();
       showVolume();
-      return;
-    }
-    if (b.classList.contains('mp-mute')) {
-      muted = !muted;
-      saveVolume();
       return;
     }
     if (b.dataset.act === 'next') {
