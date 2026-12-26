@@ -1567,8 +1567,7 @@ input[type='text']:focus {
   position: fixed;
   inset: 0;
   z-index: 95;
-  background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2803,3 +2802,17 @@ img.wipe-star {
     display: block;
     margin: 3px auto 0;
 }
+
+/* ==================== PERFORMA ==================== */
+
+/* Mode ringan: efek utama tetap ada, yang mahal (bayangan lembut, blur, animasi tanpa henti) dimatikan */
+.lite * { backdrop-filter: none !important; }
+.lite .bg-halftone { animation: none !important; }
+.lite .bg-halftone { display: none; }
+.lite .fan-slot:not(.is-playable):not(.is-foldable):not(.is-hovered),
+.lite .drag-ghost { filter: none; }
+.lite .fan-slot.is-playable { filter: drop-shadow(0 0 4px var(--yellow)); }
+.lite .fan-slot.is-foldable { filter: drop-shadow(0 0 4px var(--red)); }
+.lite [class*="logo-img"] { animation: none !important; filter: none !important; }
+.lite .blk-lines { animation: none !important; -webkit-mask: none !important; mask: none !important; opacity: 0.35; }
+.lite .cutin-speedlines { display: none; }

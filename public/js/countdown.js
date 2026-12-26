@@ -50,7 +50,7 @@
     const ctx = fx.ensureContext();
     if (!ctx) return;
     const gain = ctx.createGain();
-    gain.connect(ctx.destination);
+    gain.connect(fx.out || ctx.destination);
     if (buffer) {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -106,5 +106,5 @@
     offset = s.serverNow - Date.now();
     update();
   });
-  setInterval(update, 100);
+  setInterval(update, 200);
 })();

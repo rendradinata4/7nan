@@ -100,17 +100,18 @@
     // Muncul setelah skor selesai diumumkan dan popup gelar ditutup, supaya tidak membocorkan hasil
     const ready = document.querySelector('#screen-result.active .is-loser-reveal') && !document.querySelector('.rk');
     const canStart = !!(p && p.phase === 'pending' && mine() && ready);
-    startBtn.hidden = !canStart;
-    startBtn.classList.toggle('hidden', !canStart);
+    if (startBtn.hidden === canStart) startBtn.hidden = !canStart;
+    if (startBtn.classList.contains('hidden') === canStart) startBtn.classList.toggle('hidden', !canStart);
     const restartBtn = document.getElementById('btn-rematch');
-    if (restartBtn) restartBtn.disabled = !!(p && !punishmentDone());
+    const locked = !!(p && !punishmentDone());
+    // Tulis hanya kalau berubah, supaya halaman tidak dihitung ulang tiap 0,4 detik
+    if (restartBtn && restartBtn.disabled !== locked) restartBtn.disabled = locked;
     const lobbyBtn = document.getElementById('btn-back-lobby');
-    if (lobbyBtn) lobbyBtn.disabled = !!(p && !punishmentDone());
+    if (lobbyBtn && lobbyBtn.disabled !== locked) lobbyBtn.disabled = locked;
     const waitNote = document.getElementById('result-wait-note');
     if (waitNote && document.getElementById('btn-rematch')?.classList.contains('hidden') === false) {
-      waitNote.textContent = p && !punishmentDone()
-        ? `Menunggu hukuman ${p.name} selesai...`
-        : 'Menunggu keputusan host...';
+      const note = locked ? `Menunggu hukuman ${p.name} selesai...` : 'Menunggu keputusan host...';
+      if (waitNote.textContent !== note) waitNote.textContent = note;
     }
     el.hidden = !(p && p.phase !== 'pending' && !punishmentDone() && ready);
     if (el.hidden) return;

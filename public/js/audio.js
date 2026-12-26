@@ -4,18 +4,35 @@
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.volume = 1; // volume efek suara, 0 sampai 1
+      try {
+        const saved = localStorage.getItem('sfx-volume');
+        if (saved !== null) this.volume = Number(saved);
+      } catch (_) {}
     }
 
     ensureContext() {
       if (!this.enabled) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          // Semua efek lewat satu keran volume
+          this.out = this.ctx.createGain();
+          this.out.gain.value = this.volume;
+          this.out.connect(this.ctx.destination);
+        }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    setVolume(value) {
+      this.volume = value;
+      if (this.out) this.out.gain.value = value;
+      try { localStorage.setItem('sfx-volume', value); } catch (_) {}
     }
 
     toggle() {
@@ -36,7 +53,7 @@
       gain.gain.setValueAtTime(0.22, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out);
       osc.start(now);
       osc.stop(now + 0.1);
     }
@@ -56,7 +73,7 @@
         gain.gain.setValueAtTime(0.09, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.out);
         osc.start(now);
         osc.stop(now + 0.34);
       });
@@ -74,7 +91,7 @@
       gain.gain.setValueAtTime(0.14 * volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out);
       osc.start(now);
       osc.stop(now + 0.22);
     }
@@ -91,7 +108,7 @@
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out);
       osc.start(now);
       osc.stop(now + 0.2);
     }
@@ -110,7 +127,7 @@
         gain.gain.setValueAtTime(0.14, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.out);
         osc.start(t);
         osc.stop(t + 0.38);
       });
@@ -128,7 +145,7 @@
       gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out);
       osc.start(now);
       osc.stop(now + 0.4);
     }
@@ -167,7 +184,7 @@
     gain.gain.setValueAtTime(0.25, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(fx.out);
     osc.start(now);
     osc.stop(now + 0.3);
   };
@@ -184,7 +201,7 @@
     gain.gain.setValueAtTime(0.05, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(fx.out);
     osc.start(now);
     osc.stop(now + 0.06);
   };
@@ -212,7 +229,7 @@
       source.playbackRate.value = rate;
       gain.gain.value = SFX_VOLUME * volume;
       source.connect(gain);
-      gain.connect(fx.ctx.destination);
+      gain.connect(fx.out);
       source.start();
     };
   });

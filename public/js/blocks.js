@@ -101,11 +101,15 @@
     const speed = 2.5 + tier;
     const shape = (t) => `polygon(${SHAPES[tier - 1].map(([x, y], i) =>
       `${(x + Math.sin(t * speed + i * 1.9) * amp).toFixed(1)}% ${(y + Math.cos(t * speed * 0.8 + i * 1.3) * amp * 1.4).toFixed(1)}%`).join(',')})`;
+    let last = 0;
     const loop = (ms) => {
       if (!el.isConnected) return;
+      if (ms - last < 32) return requestAnimationFrame(loop); // cukup 30 fps
+      last = ms;
       el.style.setProperty('--front', shape(ms / 1000));
       el.style.setProperty('--back', shape(ms / 1000 - 0.22));
-      requestAnimationFrame(loop);
+      // Mode ringan: bentuk digambar sekali, tidak dianimasikan
+      if (!document.documentElement.classList.contains('lite')) requestAnimationFrame(loop);
     };
     loop(performance.now());
   }

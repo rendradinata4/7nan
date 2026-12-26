@@ -31,7 +31,18 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3000;
 const CHEAT_REVEAL_MS = 2500; // cap KETAHUAN di public/js/cheat.js muncul sekitar 2,1 detik
 const publicDir = path.join(__dirname, '..', 'public');
-app.use(express.static(publicDir));
+// Kompresi file teks (opsional: jalankan "npm install compression")
+try {
+  app.use(require('compression')());
+} catch (_) {
+  console.log('Paket "compression" belum terpasang, file dikirim tanpa kompresi.');
+}
+// Audio dan gambar disimpan browser 7 hari; HTML, JS, dan CSS selalu dicek ulang
+app.use(express.static(publicDir, {
+  setHeaders(res, file) {
+    if (/\.(mp3|wav|svg|png|jpe?g|webp|woff2?)$/i.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800');
+  },
+}));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });

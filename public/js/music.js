@@ -80,6 +80,10 @@
     .mp-tab[hidden] { display: none; }
     .mp input[type=range] { width: 100%; height: 36px; margin: 10px 0; accent-color: var(--red); touch-action: none; }
     .mp-sfx { margin-top: 8px; }
+    .mp-panel[data-name="vol"] { max-height: calc(100vh - 140px); overflow-y: auto; }
+    .mp-modes { display: flex; gap: 4px; margin: 8px 0 14px; }
+    .mp-modes button { flex: 1; padding: 9px 2px; background: var(--slate); font: 0.95rem var(--font-display) !important; clip-path: var(--clip-plate); }
+    .mp-modes button.is-on { background: var(--yellow); color: var(--black) !important; }
     .mp-mute { width: 100%; min-height: 42px; background: var(--red) !important; clip-path: var(--clip-plate); }
     @media (max-width: 900px) { .mp-tab { padding: 8px 10px 8px 14px; } .mp-panel { max-height: 55vh; overflow-y: auto; } }
   `;
@@ -99,8 +103,16 @@
     
     
     <div class="mp-panel" data-name="vol" hidden>
+      <span class="mp-label">MODE TAMPILAN</span>
+      <div class="mp-modes">
+        <button type="button" data-mode="auto">OTOMATIS</button>
+        <button type="button" data-mode="0">BIASA</button>
+        <button type="button" data-mode="1">RINGAN</button>
+      </div>
       <span class="mp-label">VOLUME MUSIK</span>
-      <input type="range" min="0" max="100" aria-label="Volume musik">
+      <input type="range" class="mp-music" min="0" max="100" aria-label="Volume musik">
+      <span class="mp-label">VOLUME EFEK</span>
+      <input type="range" class="mp-fx" min="0" max="100" aria-label="Volume efek suara">
     </div>
     <div class="mp-panel" data-name="player" hidden>
       <span class="mp-label">NOW PLAYING</span>
@@ -122,6 +134,7 @@
   q('[data-name="vol"]').appendChild(sfxBtn);
 
   // Tombol suara lama diganti tombol volume; di layar permainan ditambah pemilih lagu
+  const GEAR = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10 1h4l.6 3 1.7.7 2.6-1.7 2.8 2.8-1.7 2.6.7 1.7 3 .6v4l-3 .6-.7 1.7 1.7 2.6-2.8 2.8-2.6-1.7-1.7.7-.6 3h-4l-.6-3-1.7-.7-2.6 1.7-2.8-2.8 1.7-2.6-.7-1.7-3-.6v-4l3-.6.7-1.7L2.3 5.8 5.1 3l2.6 1.7L9.4 4zM12 8a4 4 0 100 8 4 4 0 000-8z"/></svg>';
   const volTabs = [];
   let hostTab = null;
   const makeTab = (panel, cls, text, label) => {
@@ -136,7 +149,9 @@
   };
   document.querySelectorAll('.sound-toggle').forEach((old) => {
     const cls = old.className.replace('sound-toggle', '').trim();
-    const vol = makeTab('vol', cls, '🔊', 'Atur volume');
+    const vol = makeTab('vol', cls, '', 'Setting');
+    // Di layar permainan cukup ikon supaya hemat tempat
+    vol.innerHTML = old.closest('#screen-game') ? GEAR : `${GEAR} SETTING`;
     old.replaceWith(vol);
     volTabs.push(vol);
     if (vol.closest('#screen-game')) {
@@ -158,10 +173,22 @@
     if (!e.target.closest('.mp-panel, [data-panel]')) closePanels();
   });
 
-  const slider = q('input[type=range]');
+  const slider = q('.mp-music');
+  const fxSlider = q('.mp-fx');
+  fxSlider.value = Math.round(fx.volume * 100);
+  fxSlider.addEventListener('input', () => fx.setVolume(fxSlider.value / 100));
+  fxSlider.addEventListener('change', () => fx.playCard()); // contoh suara saat jari dilepas
+
+  function showMode() {
+    const now = window.perfMode ? window.perfMode.get() : 'auto';
+    ui.querySelectorAll('[data-mode]').forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.mode === now);
+      b.setAttribute('aria-pressed', b.dataset.mode === now);
+    });
+  }
+  showMode();
   function showVolume() {
     slider.value = Math.round(level * 100);
-    volTabs.forEach((b) => { b.textContent = level === 0 ? '🔇' : '🔊'; });
     sfxBtn.textContent = fx.enabled ? 'SFX: NYALA' : 'SFX: MATI';
   }
   function saveVolume() {
@@ -264,6 +291,11 @@
   ui.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.mode) {
+      window.perfMode?.set(b.dataset.mode);
+      showMode();
+      return;
+    }
     if (b === sfxBtn) {
       fx.toggle();
       showVolume();
